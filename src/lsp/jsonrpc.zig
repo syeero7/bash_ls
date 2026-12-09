@@ -1,11 +1,13 @@
 const std = @import("std");
 const types = @import("types.zig");
 
+const mem = std.mem;
 const json = std.json;
 const testing = std.testing;
+const assert = std.debug.assert;
 
 const Io = std.Io;
-const Allocator = std.mem.Allocator;
+const Allocator = mem.Allocator;
 
 pub fn parseMessage(reader: *Io.Reader, allocator: Allocator) !json.Parsed(types.Message) {
     return decodeJsonRpc(types.Message, reader, allocator);
@@ -48,9 +50,8 @@ const header_field_name = "Content-Length: ";
 
 pub fn encodeJsonRpc(arena: Allocator, json_struct: anytype, options: json.Stringify.Options) ![]u8 {
     const content = try json.Stringify.valueAlloc(arena, json_struct, options);
-    std.log.debug("json string: {s}", .{content});
     const fmt = header_field_name ++ "{d}" ++ field_separator ++ "{s}";
-    return try arena.print(fmt, .{ content.len, content });
+    return arena.print(fmt, .{ content.len, content });
 }
 
 fn decodeJsonRpc(comptime T: type, reader: *std.Io.Reader, arena: Allocator) !json.Parsed(T) {
@@ -63,15 +64,12 @@ fn decodeJsonRpc(comptime T: type, reader: *std.Io.Reader, arena: Allocator) !js
 
 fn getJsonContent(reader: *std.Io.Reader, arena: Allocator) ![]u8 {
     const line = try reader.takeDelimiterInclusive('\n');
-    if (!std.mem.endsWith(u8, line, field_separator[0..2])) return error.SeparatorNotFound;
+    assert(mem.endsWith(u8, line, field_separator[0..2]));
     const separator_rest = try reader.takeArray(2);
-    if (!std.mem.eql(u8, separator_rest, field_separator[2..])) return error.SeparatorNotFound;
-
-    if (std.mem.cut(u8, line[0..(line.len - 2)], header_field_name)) |parts| {
+    assert(mem.eql(u8, separator_rest, field_separator[2..]));
+    if (mem.cut(u8, line[0..(line.len - 2)], header_field_name)) |parts| {
         const content_length = try std.fmt.parseInt(usize, parts.@"1", 10);
-        const content = try reader.readAlloc(arena, content_length);
-        std.log.debug("content: {s}", .{content});
-        return content;
+        return reader.readAlloc(arena, content_length);
     }
 
     return error.ContentLengthNotFound;

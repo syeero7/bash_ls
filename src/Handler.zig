@@ -198,12 +198,10 @@ pub fn @"textDocument/references"(
     var locations: std.ArrayList(types.Location) = try .initCapacity(arena, ranges.len);
     errdefer locations.deinit(arena);
 
-    for (ranges) |range| {
-        try locations.append(arena, .{
-            .uri = document_uri,
-            .range = range,
-        });
-    }
+    for (ranges) |range| try locations.append(arena, .{
+        .uri = document_uri,
+        .range = range,
+    });
 
     return try locations.toOwnedSlice(arena);
 }
@@ -225,12 +223,10 @@ pub fn @"textDocument/hover"(
     if (ts_bash.isReservedWord(node_text)) return null;
     var hover: types.Hover = .{ .contents = .{ .kind = .markdown, .value = undefined } };
 
-    if (self.commands) |commands| {
-        if (commands.get(node_text)) |cmd_help| {
-            hover.contents.value = try arena.print("```text\n{s}\n``` ", .{cmd_help});
-            return hover;
-        }
-    }
+    if (self.commands) |commands| if (commands.get(node_text)) |cmd_help| {
+        hover.contents.value = try arena.print("```text\n{s}\n``` ", .{cmd_help});
+        return hover;
+    };
 
     if (ts_bash.isFunctionForReal(current_node, document)) {
         hover.contents.value = try arena.print("```bash\n{s}\n```", .{
@@ -240,24 +236,23 @@ pub fn @"textDocument/hover"(
     }
 
     const node_kind = current_node.kind();
-    if (ts_bash.isVariable(node_kind)) {
-        var_text: {
-            var value_text = try ts_bash.getVariableText(
-                arena,
-                root_node,
-                document[0..current_node.startByte()],
-                node_text,
-            );
-            if (value_text == null) {
-                const parent_node = current_node.parent() orelse break :var_text;
-                if (!ts_bash.isVariableAssignment(parent_node.kind())) break :var_text;
-                const parent_range = ts_bash.getNodeRange(parent_node, document.len) orelse break :var_text;
-                value_text = document[parent_range.start..parent_range.end];
-            }
 
-            hover.contents.value = try arena.print("```bash\n{s}\n```", .{value_text.?});
-            return hover;
+    if (ts_bash.isVariable(node_kind)) blk: {
+        var value_text = try ts_bash.getVariableText(
+            arena,
+            root_node,
+            document[0..current_node.startByte()],
+            node_text,
+        );
+        if (value_text == null) {
+            const parent_node = current_node.parent() orelse break :blk;
+            if (!ts_bash.isVariableAssignment(parent_node.kind())) break :blk;
+            const parent_range = ts_bash.getNodeRange(parent_node, document.len) orelse break :blk;
+            value_text = document[parent_range.start..parent_range.end];
         }
+
+        hover.contents.value = try arena.print("```bash\n{s}\n```", .{value_text.?});
+        return hover;
     }
 
     hover.contents.value = try arena.print("**{s}**\n```bash\n{s}\n```", .{ node_kind, node_text });
@@ -283,32 +278,25 @@ pub fn @"textDocument/completion"(
     var var_iterator = variables.keyIterator();
     defer variables.deinit();
 
-    while (var_iterator.next()) |var_name| {
-        try completions.append(arena, .{
-            .label = var_name.*,
-            .kind = .variable,
-            .detail = "variable",
-        });
-    }
+    while (var_iterator.next()) |var_name| try completions.append(arena, .{
+        .label = var_name.*,
+        .kind = .variable,
+        .detail = "variable",
+    });
 
-    trigger: {
-        const ctx = params.context orelse break :trigger;
-        if (ctx.triggerKind != .triggerCharacter) break :trigger;
-        if (ctx.triggerCharacter) |trigger| {
-            if (trigger.len == 1 and trigger[0] == '$') {
-                return try completions.toOwnedSlice(arena);
-            }
-        }
+    if (params.context) |context| blk: {
+        if (context.triggerKind != .triggerCharacter) break :blk;
+        if (context.triggerCharacter) |trigger| if (trigger.len == 1 and trigger[0] == '$') {
+            return try completions.toOwnedSlice(arena);
+        };
     }
 
     const func_definitions = try ts_bash.getFunctionDefinitions(arena, root_node, document[0..cursor_index]);
-    for (func_definitions) |func_name| {
-        try completions.append(arena, .{
-            .label = func_name,
-            .kind = .function,
-            .detail = "function",
-        });
-    }
+    for (func_definitions) |func_name| try completions.append(arena, .{
+        .label = func_name,
+        .kind = .function,
+        .detail = "function",
+    });
 
     if (self.commands) |commands| {
         var cmd_iterator = commands.iterator();
@@ -371,13 +359,13 @@ pub fn deinit(self: *@This(), gpa: Allocator) void {
         gpa.free(entry.value_ptr.*);
     }
 
-    if (self.commands) |_| {
-        var cmd_iterator = self.commands.?.iterator();
+    if (self.commands) |*commands| {
+        var cmd_iterator = commands.iterator();
         while (cmd_iterator.next()) |entry| {
             gpa.free(entry.key_ptr.*);
             gpa.free(entry.value_ptr.*);
         }
-        self.commands.?.deinit();
+        commands.deinit();
     }
 
     self.documents.deinit();

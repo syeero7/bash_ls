@@ -18,7 +18,7 @@ const State = enum {
     shutdown,
 };
 
-documents: std.StringHashMap([]u8) = undefined,
+documents: std.StringHashMap([]u8),
 encoding: Encoding = .@"utf-16",
 server_state: State = .not_initialized,
 lang: *ts.Language,

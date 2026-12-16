@@ -8,7 +8,7 @@ const testing = std.testing;
 extern fn tree_sitter_bash() callconv(.c) *ts.Language;
 
 const NodeIterator = struct {
-    cursor: ts.TreeCursor = undefined,
+    cursor: ts.TreeCursor,
     should_visit_child_nodes: bool = true,
 
     fn init(root_node: ts.Node) @This() {

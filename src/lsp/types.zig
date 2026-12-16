@@ -34,14 +34,14 @@ pub const ID = union(enum) {
 pub const Message = struct {
     jsonrpc: []const u8 = "2.0",
     id: ?ID = null,
-    method: String = undefined,
+    method: String,
     params: ?LSPAny = null,
 };
 
 const Request = struct {
     jsonrpc: []const u8 = "2.0",
-    id: ID = undefined,
-    method: String = undefined,
+    id: ID,
+    method: String,
     params: ?LSPAny = null,
 };
 
@@ -71,7 +71,7 @@ pub const ResponseError = struct {
     id: ?ID = null,
     @"error": struct {
         code: ErrorCode,
-        message: String = undefined,
+        message: String,
         data: ?LSPAny = null,
     },
 };
@@ -86,7 +86,7 @@ pub fn ResponseResult(comptime T: type) type {
 
 const Notification = struct {
     jsonrpc: []const u8 = "2.0",
-    method: String = undefined,
+    method: String,
     params: ?LSPAny = null,
 };
 
@@ -96,7 +96,7 @@ pub const InitializeParams = struct {
     rootPath: ?String = null,
     rootUri: ?String = null,
     initializeOptions: ?InitializationOptions = null,
-    capabilities: ClientCapabilities = undefined,
+    capabilities: ClientCapabilities,
 
     // trace: ?TraceValue = null,
     // workspaceFolders: ?[]WorkspaceFolder = null,
@@ -108,7 +108,7 @@ pub const InitializeResult = struct {
 };
 
 pub const ServerClientInfo = struct {
-    name: String = undefined,
+    name: String,
     version: ?String = null,
 };
 

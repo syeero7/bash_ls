@@ -31,7 +31,7 @@ pub fn initialize(
     _: Allocator,
     params: types.InitializeParams,
 ) !types.InitializeResult {
-    if (params.capabilities.supportUtf8Encoding()) self.encoding = .@"utf-8";
+    if (params.capabilities.hasUtf8Encoding()) self.encoding = .@"utf-8";
 
     return .{
         .capabilities = .{

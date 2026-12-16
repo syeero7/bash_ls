@@ -123,14 +123,12 @@ pub const ClientCapabilities = struct {
     // workspace: ?WorkspaceClientCapabilities = null,
     // window: ?WindowClientCapabilities = null,
 
-    pub fn supportUtf8Encoding(self: @This()) bool {
-        if (self.general) |general| {
-            if (general.positionEncodings) |encodings| {
-                for (encodings) |value| {
-                    if (value == .@"utf-8") return true;
-                }
+    pub fn hasUtf8Encoding(self: @This()) bool {
+        if (self.general) |general| if (general.positionEncodings) |encodings| {
+            for (encodings) |value| {
+                if (value == .@"utf-8") return true;
             }
-        }
+        };
 
         return false;
     }

@@ -50,7 +50,7 @@ chmod +x ./extract_help.bash
 
 ## Build from Source
 
-Install [Zig](https://ziglang.org/intro/getting-started/) v0.16
+Install [Zig](https://ziglang.org/intro/getting-started/) v0.17.1
 
 ```bash
 # clone the repository
